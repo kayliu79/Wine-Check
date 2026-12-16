@@ -131,7 +131,7 @@ footer{color:var(--muted);font-size:12.5px;padding:6px 2px}
 
   <section class="card">
     <div class="step" id="stepLabel">Step 2</div><h2>The label</h2>
-    <p class="hint">Scan the front label and the back label (either or both), or fill the fields in. The photos are read together and the fields below are filled in automatically. Only the style is needed; skip anything you do not know, and the answer covers every possibility with a wider range.</p>
+    <p class="hint">Scan the front label and the back label (either or both), or fill the fields in. The photos are read together and the fields below are filled in automatically. Only the style is needed; skip anything you do not know, and the answer covers every possibility with a wider range. Scanning needs a Gemini key and a connection to Google, which the online version of this page does not allow: there, fill the fields in by hand.</p>
     <div class="shots two" id="shots">
       <button class="shot" type="button" data-slot="front" aria-label="Scan the front label with the camera"><img alt=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H7l1.6-2.2h6.8L17 6h1.5A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg><span>Front label</span></button>
       <button class="shot" type="button" data-slot="back" aria-label="Scan the back label with the camera"><img alt=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H7l1.6-2.2h6.8L17 6h1.5A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg><span>Back label</span></button>
@@ -201,7 +201,7 @@ footer{color:var(--muted);font-size:12.5px;padding:6px 2px}
 
 <dialog id="settings">
   <h2>Settings</h2>
-  <p class="hint">With a Gemini API key, the AI agent reads the label photo and chooses the tools. Without a key, the page uses the same tools in a fixed order. The key is kept only in this browser and is sent only to Google's Gemini API.</p>
+  <p class="hint">With a Gemini API key, the AI agent reads the label photo and chooses the tools. Without a key, the page uses the same tools in a fixed order. The key is kept only in this browser and is sent only to Google's Gemini API. The online version of this page blocks outside connections, so the agent and the label scan work only when the downloaded file is opened in a browser on a computer.</p>
   <label for="key">Gemini API key</label><input type="password" id="key" autocomplete="off" placeholder="paste the key here">
   <label for="model">Model</label><input type="text" id="model" autocomplete="off">
   <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="useAgent" style="width:22px;height:22px"> Use the AI agent when a key is set</label>
@@ -327,7 +327,7 @@ const VARIETIES = { "chardonnay": "Chardonnay", "pinot noir": "Pinot Noir", "gle
 function estimate_new_wine({ region, country = "", variety = "", tier_words = "", vintage = "", producer = "", alcohol = 0, shelf_price = 0, score = 0, category = "" }) {
   const notes = [];
   category = plain(category).trim().replace("rose", "rosé");
-  if (["rosé", "fortified"].includes(category)) return { error: "This version covers sparkling, white, and red wines in eight styles; " + category + " wines are not covered yet." };
+  if (["rosé", "fortified"].includes(category)) return { error: "This version covers sparkling, white, and red wines in eight styles; " + (category === "rosé" ? "still rosé" : category) + " wines are not covered yet." };
   const typed = ["red", "white", "sparkling"].includes(category);
   region = String(region ?? ""); tier_words = String(tier_words ?? ""); vintage = String(vintage ?? "").trim();
   shelf_price = parseFloat(shelf_price) || 0; score = parseInt(score) || 0;
@@ -707,7 +707,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
                 set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 const settings = { key: store.get("wc_key", ""), model: store.get("wc_model", "gemini-3.8-flash"), useAgent: store.get("wc_agent", "1") === "1" };
-const state = { estimate: null, alternatives: null, styleCheck: null, price: 0, agentText: "", log: [] };
+const state = { estimate: null, alternatives: null, styleCheck: null, price: 0, agentText: "", log: [], roseNote: "" };
 
 // ---------- setup ----------
 $("openSettings").onclick = () => { $("key").value = settings.key; $("model").value = settings.model; $("useAgent").checked = settings.useAgent; $("settings").showModal(); };
@@ -842,9 +842,9 @@ async function readLabel() {                           // the photo is read by G
   if (!settings.key) { scanNote("The photo was NOT read: reading a label needs a Gemini API key. Add the key and the fields below are filled in automatically; or fill them in by hand.", true); return; }
   scanNote("Reading " + slots.map(k => "the " + names[k]).join(", ") + "…", false);
   try {
-    const prompt = 'These ' + slots.length + ' photo(s) show ONE wine, in this order: ' + slots.map(k => names[k]).join(', ') + '. Read them together: the front label usually gives the producer, appellation, tier and vintage; the back label the grape, alcohol, sweetness and country; the price tag the shelf price and any critic score. Return JSON with the keys: category (the type of wine: "red", "white", "rosé", "sparkling", or "fortified"), producer, country, region (the appellation exactly as printed), ' +
+    const prompt = 'These ' + slots.length + ' photo(s) show ONE wine, in this order: ' + slots.map(k => names[k]).join(', ') + '. Read them together: the front label usually gives the producer, appellation, tier and vintage; the back label the grape, alcohol, sweetness and country; the price tag the shelf price and any critic score. Return JSON with the keys: category (the type of wine: "red", "white", "rosé", "sparkling", or "fortified"; a sparkling rosé is "sparkling"), rose ("yes" if the label says rosé, rosato, or rosado, else ""), producer, country, region (the appellation exactly as printed), ' +
       'variety, tier_words (one of "Premier Cru", "Grand Cru", "Reserva", "Gran Reserva", "Cartizze", or "none" if the label shows no tier), ' +
-      'vintage (a year, "NV", or ""), sweetness_term (for sparkling wines only, one of "Brut Nature", "Extra Brut", "Brut", "Extra Dry", "Sec", "Demi-Sec", "Doux", else ""), alcohol (number or ""), oak ("unoaked" or "oaked" only if the label says so, e.g. "unoaked", "stainless steel", "barrel fermented", "aged in oak"; else ""), shelf_price (number, only if a price tag is visible, else ""), score (number 80-100, only if a critic score is visible, else ""). ' +
+      'vintage (a year, "NV", or ""), sweetness_term (the sweetness word printed anywhere on the bottle, front, back or neck label, as on Cava, Champagne and Prosecco: one of "Brut Nature", "Extra Brut", "Brut", "Extra Dry", "Sec", "Demi-Sec", "Doux"; "" only if no such word is visible), alcohol (number or ""), oak ("unoaked" or "oaked" only if the label says so, e.g. "unoaked", "stainless steel", "barrel fermented", "aged in oak"; else ""), shelf_price (number, only if a price tag is visible, else ""), score (number 80-100, only if a critic score is visible, else ""). ' +
       'Use "" for anything that is not visible. Do not guess.';
     const out = await gemini({ contents: [{ role: "user", parts: slots.map(k => ({ inline_data: { mime_type: "image/jpeg", data: photos[k].split(",")[1] } })).concat([{ text: prompt }]) }],
       generationConfig: { responseMimeType: "application/json" } });
@@ -852,9 +852,13 @@ async function readLabel() {                           // the photo is read by G
     const problem = fillForm(JSON.parse(text));
     state.log = [{ name: "read_label (Gemini vision: " + slots.map(k => names[k]).join(", ") + ")", args: {}, error: null }];
     scanNote(problem ? "Photos read, but the fields could not be filled in: " + problem
-      : "Read: " + slots.map(k => names[k]).join(", ") + ". The fields below are filled in; please check them. You can add another photo.", !!problem);
+      : "Read: " + slots.map(k => names[k]).join(", ") + ". The fields below are filled in; please check them. You can add another photo." + (state.sweetMissing ? " No sweetness word (such as Brut) was found in the photo: if the bottle shows one, often on the neck label, choose it below or add a photo of it." : ""), !!problem);
     if (!problem) pendingPhoto = false;
   } catch (err) {
+    if (err instanceof TypeError) {                   // the request never left the page: the online version blocks outside connections
+      scanNote("The label could NOT be read: this page cannot connect to Google from here (the online version of the demo blocks outside connections). To scan a label, open the downloaded file in a browser on a computer; here, fill in the fields by hand.", true);
+      return;
+    }
     const why = err instanceof SyntaxError ? "the model did not return the label fields" : err.message;
     scanNote("The label could NOT be read: " + why + ". Check the key and the model name in Settings and the internet connection, then scan again; or fill in the fields by hand.", true);
   }
@@ -865,11 +869,22 @@ function fillForm(f) {                           // put what the scan read into 
   const pick = (id, v) => { const sel = $(id), want = plain(v ?? "").trim(); for (const o of sel.options) if (want && (plain(o.value) === want || plain(o.text) === want)) { sel.value = o.value; return; } };
   set("producer", f.producer); set("vintage", f.vintage); if (["oaked", "unoaked"].includes(plain(f.oak ?? ""))) $("oak").value = plain(f.oak); set("alcohol", f.alcohol); set("price", f.shelf_price); set("score", f.score);
   const cat = plain(f.category ?? "").replace("rose", "rosé");
+  const isRose = cat === "rosé" || /^y/i.test(String(f.rose ?? ""));   // pink wine: sparkling rosé is valued as its sparkling style, still rosé is not covered
+  state.roseNote = "";
+  if (cat === "fortified") return TOOLS.estimate_new_wine({ region: f.region, category: "fortified" }).error;
   const read = TOOLS.estimate_new_wine({ region: f.region, country: f.country, variety: f.variety, category: ["red", "white", "sparkling"].includes(cat) ? cat : "" });
-  if (read.error) return read.error;
-  const st = read.style.split(" / ")[0];
-  setCategory(DATA.wineType[st]); $("style").value = st; fillRegions(read.label_reading["region in data"]);
+  let found = read;
+  if (read.error && cat !== "red") { const again = TOOLS.estimate_new_wine({ region: f.region, country: f.country, variety: f.variety, category: "" });   // e.g. a Cava read as "white"
+    if (!again.error && DATA.wineType[again.style.split(" / ")[0]] === "sparkling") found = again; }
+  if (found.error) return found.error;
+  const read2 = found, st = read2.style.split(" / ")[0];
+  if (isRose) {
+    if (DATA.wineType[st] !== "sparkling") return "this version covers sparkling, white, and red wines in eight styles; still rosé wines are not covered yet.";
+    state.roseNote = "Sparkling rosé: valued as " + st + ", the nearest style in the data. The rosé version is not in the reviews, so use this answer with caution.";
+  }
+  setCategory(DATA.wineType[st]); $("style").value = st; fillRegions(read2.label_reading["region in data"]);
   pick("tier", f.tier_words); const lv = sweetnessLevel(f.sweetness_term ?? ""); if (lv) $("sweet").value = DATA.sparklingSweetness[lv - 1];   // "Dry" on a label is read as Sec
+  state.sweetMissing = DATA.wineType[st] === "sparkling" && !lv;
   return "";
 }
 
@@ -983,7 +998,7 @@ $("go").onclick = async () => {
   if (settings.key && settings.useAgent) {
     $("goStatus").textContent = "Asking the agent… (this can take up to a minute)";
     try { const a = await runAgent(f); r = { estimate: a.estimate, alternatives: a.alternatives }; state.agentText = a.text; }
-    catch (err) { state.log.push({ name: "agent stopped: " + err.message + " — the fixed procedure is used instead", args: {}, error: null }); }
+    catch (err) { state.log.push({ name: "agent stopped: " + (err instanceof TypeError ? "no connection to Google from this page" : err.message) + " — the fixed procedure is used instead", args: {}, error: null }); }
   }
   if (!r || !r.estimate) r = await valueLabel(f, settings.key && settings.useAgent ? 0 : undefined);
   state.estimate = r.estimate; state.alternatives = r.alternatives;
@@ -1089,6 +1104,7 @@ function render() {
       else rows.push(["Premium over standard", "needs a shelf price"]);
     } else rows.push(["Standard-justified", "not available<small>no usable appellation standard for " + esc(e.style) + " in the data</small>"]);
     if (e.label_reading) for (const n of e.notes) rows.push(["Assumption", esc(n)]);
+    if (state.roseNote) rows.push(["Note", esc(state.roseNote)]);
     if (altList.length) $("alts").innerHTML = "<h3>Cheaper alternatives (same style, similar or higher score)</h3><ul class='list'>" +
       altList.map(a => "<li>" + esc(a.title) + "<span>" + a.score + " points · " + money(a.review_price_today_usd) + "</span></li>").join("") + "</ul>";
   }
@@ -1117,7 +1133,9 @@ function acidityRule() {
 }
 
 // ---------- taste sliders: every point starts at "any is fine" (not used for the match) ----------
+let builtFor = "";                               // the type the sliders were last built for
 function buildSliders() {
+  const sameType = builtFor === category; builtFor = category;
   const old = {}; for (const inp of $("taste").querySelectorAll("input[type=range]")) if (inp.dataset.set === "1") old[inp.dataset.name] = +inp.value;
   $("slidersMain").innerHTML = ""; $("slidersAromas").innerHTML = ""; $("aromaBox").hidden = !category; $("favBox").hidden = !category; showFavourites();
   if (!category) { $("tasteHint").textContent = "Choose the type of wine to see the sliders."; return; }
@@ -1139,7 +1157,7 @@ function buildSliders() {
     inp.onclick = () => show(true);                  // a tap on the current position also sets it
     reset.onclick = () => { inp.value = Math.ceil(labels.length / 2); show(false); };
     box.appendChild(d);
-    if (old[name] && old[name] <= labels.length && name !== "sweetness") { inp.value = old[name]; show(true); }
+    if (old[name] && old[name] <= labels.length && (name !== "sweetness" || sameType)) { inp.value = old[name]; show(true); }   // sweetness has another scale for another type
   };
   for (const name of DATA.structureByType[category]) add($("slidersMain"), name, name === "sweetness" && category === "sparkling"
     ? DATA.sparklingSweetness.map((t, i) => t + " · " + DATA.sparklingSugar[i]) : labelsFor(name, style));
